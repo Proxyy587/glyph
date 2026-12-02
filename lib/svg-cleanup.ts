@@ -5,6 +5,8 @@
  * - Strips scripts, style overrides; enforces stroke/radius
  */
 
+import { sanitizeSvg } from "@/lib/svg/sanitize";
+
 const SVG_TAG = /<svg[\s\S]*?<\/svg>/i;
 const CODE_BLOCK = /```(?:svg|xml)?\s*([\s\S]*?)```/i;
 
@@ -62,14 +64,6 @@ function setViewBox(svg: string, size: number): string {
 /**
  * Remove script and event attributes for safety; strip unwanted styling.
  */
-function stripUnsafe(svg: string): string {
-  const out = svg
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/\s+on\w+\s*=\s*["'][^"']*["']/gi, "")
-    .replace(/\s+on\w+\s*=\s*[^\s>]+/gi, "");
-  return out;
-}
-
 /**
  * Apply stroke-width to elements that have stroke (path, line, circle, etc.).
  */
@@ -116,7 +110,7 @@ export function cleanupSvg(
 
   const { viewBoxSize = 24, strokeWidth, cornerRadius } = options;
 
-  let result = stripUnsafe(svg);
+  let result = sanitizeSvg(svg);
   result = setViewBox(result, viewBoxSize);
 
   if (strokeWidth != null && strokeWidth > 0) {

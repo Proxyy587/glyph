@@ -32,3 +32,24 @@ export function failure(event: string, e: unknown) {
     { status: 500 },
   );
 }
+
+/**
+ * CSRF defence in depth for cookie-authenticated mutations: browsers always send
+ * Origin on cross-site POST/DELETE, so a mismatch is rejected. Non-browser
+ * clients (no Origin) are allowed; they still need a valid session cookie.
+ */
+export function crossSiteBlocked(request: Request): NextResponse | null {
+  const origin = request.headers.get("origin");
+  if (!origin) return null;
+  const host =
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  try {
+    if (new URL(origin).host === host) return null;
+  } catch {
+    /* fall through */
+  }
+  return NextResponse.json(
+    { error: "Cross-site request blocked." },
+    { status: 403 },
+  );
+}

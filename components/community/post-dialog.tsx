@@ -17,7 +17,15 @@ import {
   IconDownload,
   IconRemix,
   IconTrash,
+  IconFlag,
 } from "@/components/icons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SvgPreview } from "@/components/generator/svg-preview";
 import { CommentThread } from "@/components/community/comment-thread";
 import { LikeButton } from "@/components/community/like-button";
@@ -25,6 +33,7 @@ import { UserMark } from "@/components/community/user-mark";
 import {
   useToggleLike,
   useUnpublish,
+  useReport,
 } from "@/components/community/use-community";
 import { useSession } from "@/lib/authClient";
 import {
@@ -34,7 +43,7 @@ import {
 } from "@/lib/icon-export";
 import { svgToReactComponent } from "@/lib/export/react";
 import { timeAgo } from "@/lib/community/time";
-import type { PostSummary } from "@/lib/community/types";
+import { REPORT_REASONS, type PostSummary } from "@/lib/community/types";
 import { cn } from "@/lib/utils";
 
 const act =
@@ -57,6 +66,7 @@ function Body({ post, onClose }: { post: PostSummary; onClose: () => void }) {
   const { data: session } = useSession();
   const like = useToggleLike();
   const unpublish = useUnpublish();
+  const report = useReport();
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState<"svg" | "react" | null>(null);
   const item = post.items[Math.min(active, post.items.length - 1)];
@@ -199,6 +209,35 @@ function Body({ post, onClose }: { post: PostSummary; onClose: () => void }) {
               Remix
               <IconArrowUpRight className="size-3 text-g-ink-3" />
             </Link>
+            {!mine && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label="Report this post"
+                  title="Report"
+                  className={cn(
+                    act,
+                    "px-2.5 hover:text-g-danger data-[state=open]:bg-g-hover",
+                  )}
+                >
+                  <IconFlag className="size-3.5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuLabel className="text-[11px] text-g-ink-3">
+                    Report this post
+                  </DropdownMenuLabel>
+                  {REPORT_REASONS.map((r) => (
+                    <DropdownMenuItem
+                      key={r.id}
+                      onSelect={() =>
+                        report.mutate({ id: post.id, reason: r.id })
+                      }
+                    >
+                      {r.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             {mine && (
               <button
                 type="button"

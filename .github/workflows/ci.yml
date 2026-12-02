@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # --ignore-scripts skips husky; native image libs ship as prebuilt optional deps.
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npx eslint . --max-warnings=50
+      - run: npm test
+      - run: npm run build
+        env:
+          # Build-time placeholders only; nothing here is used to reach a real service.
+          DATABASE_URL: postgresql://user:pass@localhost:5432/ci
+          BETTER_AUTH_SECRET: ci-build-secret-ci-build-secret-ci
+          BETTER_AUTH_URL: http://localhost:3000
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          OPENROUTER_API_KEY: ci
+          GITHUB_CLIENT_ID: ci
+          GITHUB_CLIENT_SECRET: ci

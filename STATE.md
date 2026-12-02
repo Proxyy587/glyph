@@ -3,7 +3,7 @@
 Living tracker for taking Glyph from a prompt-to-SVG icon tool to a marketplace-grade platform.
 Analysis lives in [`docs/roadmap/`](docs/roadmap/00-strategy.md). Update this file whenever work lands.
 
-_Last updated: 2026-12-02 (UI rebuild + QA ranking)_
+_Last updated: 2026-12-02 (production hardening)_
 
 Legend: ✅ done · 🟡 partly done · ⛔ blocked (needs an account/decision from you) · ⬜ not started
 
@@ -13,14 +13,26 @@ Legend: ✅ done · 🟡 partly done · ⛔ blocked (needs an account/decision f
 
 ```bash
 npm run dev          # http://localhost:3000
-npm test             # tsx --test tests/*.test.ts  (21 tests)
+npm test             # unit tests (DB/e2e suites skip unless opted in)
+npm run check        # typecheck + lint + tests
+npm run test:db      # real-SQL community tests (throwaway users, cleaned up)
+npm run test:e2e     # HTTP flow vs a running server (throwaway account, cleaned up)
 npm run typecheck
 curl localhost:3000/api/health
 ```
 
 ## 1. Shipped
 
-### Latest: Logo mode, drawing-cursor loader, wider workspace
+### Latest: production hardening (community live, sanitizer, moderation)
+- **Database pushed.** `community_post/like/comment/report` + indexes exist; existing data untouched (verified). `/api/health` reports `communityTables: true`.
+- **Library is live end to end.** Verified by `npm run test:db` (real SQL: trending, search, mine, report-hiding, constraints, cascade) and `npm run test:e2e` (real HTTP session: sign-up → share → like → comment → report → unpublish, then deleted; nothing persists).
+- **F7 fixed: allowlist SVG sanitizer** (`lib/svg/sanitize.ts`, 40 attack/regression tests incl. the old nested-tag bypass). Applied to model output, legacy cleaner, every render path, and on publish.
+- **Moderation:** Report button (spam / inappropriate / copyright / other); post auto-hides from the feed after 3 distinct reporters (author still sees it). Reports in `community_report`.
+- **Security:** CSRF origin check on all community writes; CSP drops `unsafe-eval` in production, allows GitHub/Google avatars, adds `upgrade-insecure-requests`; `app/error.tsx`, `global-error.tsx`, `not-found.tsx`.
+- **Ops:** GitHub Actions CI (typecheck, lint, tests, build), `npm run check`, `.env.example` now tracked, README rewritten for deploy, `bun.lock` synced.
+- **Verified in a production build** (`next build` + `next start`): pages 200, `/dev-preview` 404, HSTS/CSP headers, all write routes 401 without a session, forged Origin 403.
+
+### Earlier: Logo mode, drawing-cursor loader, wider workspace
 - **Logos:** `Logo` tab in Create. Pipeline in `docs/engine/LOGO_ENGINE.md`: brief → 4 concepts → 1 colour sheet (cached) → local colour trace (background removal, palette cleanup, fringe removal, smoothing, vtracer Cutout) → QA rank. Offline-tested on synthetic degraded sheets; **not yet run on a live image model** (needs a budget decision + a golden set to tune thresholds).
 - **Loader:** a cursor draws (sketch → trace with anchor points → fill); sets draw a grid.
 - **Width:** frame 1360 → 1760px.
@@ -74,8 +86,8 @@ Rebuilt the UI on Glyph's original framed theme with a strict three-region grid 
 | F4 | Credits ledger + Stripe | 🟡 | Costs/plans defined; ledger table + Stripe need migration decision and Stripe account |
 | F5 | Observability | 🟡 | Logs + request IDs + health done; Sentry/dashboards/alerts need accounts |
 | F6 | Move trace cache images out of Postgres | ⬜ | Depends on F2 |
-| F7 | Real SVG sanitizer, single module | ⬜ | **Confirmed bug** (see §5). Highest-priority safe-to-do-now item |
-| F8 | Tests + golden-prompt harness | 🟡 | Unit tests done; golden set + CI not started |
+| F7 | Real SVG sanitizer, single module | ✅ | `lib/svg/sanitize.ts`; old regex strippers removed |
+| F8 | Tests + golden-prompt harness | 🟡 | 73 tests + opt-in DB and e2e tests; CI added; golden set of real prompts not started |
 | F9 | Versioned migrations in deploy pipeline | ⬜ | |
 | F10 | Verify `.env` is untracked, rotate leaked keys | ✅ | `.env` is git-ignored and has no commit history, so nothing leaked via git. Keys exist only locally |
 
@@ -106,7 +118,6 @@ Rebuilt the UI on Glyph's original framed theme with a strict three-region grid 
 
 ## 4. Decisions needed from you
 
-0. **Run `npm run db:push`** to create the Library tables (additive: `community_post`, `community_like`, `community_comment`). I did not touch your database. Also `bun.lock` still lists lucide-react; run `bun install` if you use bun.
 
 1. **Queue provider** (Inngest, Trigger.dev, QStash)?
 2. **Object storage** (Cloudflare R2 recommended: no egress fees)?
@@ -115,7 +126,22 @@ Rebuilt the UI on Glyph's original framed theme with a strict three-region grid 
 5. **Free tier policy**: Quiver shows no free tier; ours is proposed at 60 credits/month.
 6. **Branch/commit workflow** for this repo (nothing is committed yet).
 
-## 5. Known issues
+## 5. Before / at launch (needs you, not code)
+
+1. **Production env:** `BETTER_AUTH_URL`, `NEXT_PUBLIC_BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL` must all be the **public https URL**. Your `.env` has `BETTER_AUTH_URL=http://localhost:3000` and `NEXT_PUBLIC_APP_URL=http://glyph.abhijee.com` (http). With those, sign-in redirects, OAuth callbacks, sitemap and canonical URLs will be wrong in production.
+2. **GitHub OAuth app:** callback `{BETTER_AUTH_URL}/api/auth/callback/github`.
+3. **Run `npm run db:push`** against the *production* database (the push I ran used the DB in your local `.env`; if that is also production, you are done).
+4. **Logos on a live image model:** pipeline is tested offline only. Run ~20 real prompts, tune thresholds, pick `GLYPH_LOGO_IMAGE_MODEL`.
+5. **Legal/UX copy:** Terms/Privacy pages and a content policy for shared work (reporting exists; no policy page yet).
+
+## 6. Known limitations (accepted for launch)
+- CSP still allows `'unsafe-inline'` scripts (Next bootstrap); a nonce setup would tighten it.
+- Moderation is report + auto-hide; reviewing reports is done in SQL (no admin UI).
+- Generation runs in one request (≤60 s); queue/streaming, object storage, Redis rate limiting and billing remain on the roadmap (doc 01).
+- Rate limits are counted from the DB, fine at launch scale.
+- `docs/engine/TRACE_ENGINE.md` is in `.gitignore` (by your earlier rule) so it is not in git.
+
+## 7. Known issues
 
 - **Stroke control removed from the UI on purpose.** The default trace engine produces filled shapes, so a stroke slider did nothing. It returns when outline (centerline) output exists (doc 08 §2.5).
 - QA scores are not persisted; history items opened from the library show no score (needs a column or metadata).
@@ -123,15 +149,14 @@ Rebuilt the UI on Glyph's original framed theme with a strict three-region grid 
 - Mobile verified at 500px in a headless browser; check a real 390px device or devtools.
 - `/dev-preview` (dev-only visual harness) 404s in production.
 
-- **Sanitizer bypass (F7, confirmed by test):** regex stripping lets `<scr<script></script>ipt>` through; the output still contains `<script`. Rendered via `dangerouslySetInnerHTML` in the stage and history. A CSP exists (`script-src 'self' 'unsafe-inline' 'unsafe-eval'`) but allows inline script, so it does not mitigate this. Two divergent `stripUnsafe` copies (`lib/glyph/validator.ts` fuller, `lib/svg-cleanup.ts` minimal).
+- ~~Sanitizer bypass (F7)~~ fixed; see Latest.
 - `/library` (Discover) is still a placeholder page using the old header style.
 - Nothing is committed yet (two sessions of changes in the working tree).
 
-## 6. Competitor notes (QuiverAI)
+## 8. Competitor notes (QuiverAI)
 Public pages reviewed 2026-12-02. `app.quiver.ai` is login-gated; its in-app layout and visual style were **not** verified. See doc 00 §2.
 
-## 7. Suggested next session
-0. Commit this work (see work-habits: branch `feat/workbench-ui`, CHANGELOG already updated).
-1. F7: replace regex sanitizer with a parser-based allowlist (+ flip the known-gap test).
-2. React exporter + pack zip + manifest, and a "React" button in the inspector.
-3. Brand Kit v1 (style spec, deterministic normalization, saved kits).
+## 9. Suggested next session
+1. Fix the production env URLs (§5.1) and deploy; run `/api/health`.
+2. Run ~20 real logo prompts, tune `lib/glyph/logo/*` thresholds, choose `GLYPH_LOGO_IMAGE_MODEL`.
+3. Brand Kit v1 (style spec) and Vectorize, per `docs/roadmap/08-beat-quiver-plan.md`.

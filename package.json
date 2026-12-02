@@ -11,7 +11,10 @@
     "db:push": "drizzle-kit push",
     "prepare": "husky",
     "test": "tsx --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && eslint . && npm test",
+    "test:db": "RUN_DB_TESTS=1 tsx --test tests/community.db.test.ts",
+    "test:e2e": "RUN_E2E=1 tsx --test tests/e2e.community.test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.20",
@@ -61,5 +64,8 @@
   "trustedDependencies": [
     "sharp",
     "unrs-resolver"
-  ]
+  ],
+  "engines": {
+    "node": ">=20"
+  }
 }

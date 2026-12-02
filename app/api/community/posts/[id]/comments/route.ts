@@ -4,7 +4,12 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import db from "@/lib/db";
 import { communityComment } from "@/lib/db/community-schema";
 import { listComments } from "@/lib/community/queries";
-import { failure, unauthorized, viewerId } from "@/lib/community/server";
+import {
+  crossSiteBlocked,
+  failure,
+  unauthorized,
+  viewerId,
+} from "@/lib/community/server";
 import { MAX_COMMENT } from "@/lib/community/types";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +34,8 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request, { params }: Ctx) {
+  const blocked = crossSiteBlocked(request);
+  if (blocked) return blocked;
   const me = await viewerId();
   if (!me) return unauthorized();
   const { id } = await params;

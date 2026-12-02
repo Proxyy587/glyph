@@ -4,7 +4,12 @@ import { and, eq } from "drizzle-orm";
 import db from "@/lib/db";
 import { communityPost } from "@/lib/db/community-schema";
 import { getPost } from "@/lib/community/queries";
-import { failure, unauthorized, viewerId } from "@/lib/community/server";
+import {
+  crossSiteBlocked,
+  failure,
+  unauthorized,
+  viewerId,
+} from "@/lib/community/server";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -26,6 +31,8 @@ export async function GET(_req: Request, { params }: Ctx) {
 
 /** Authors can unpublish their own post. */
 export async function DELETE(_req: Request, { params }: Ctx) {
+  const blocked = crossSiteBlocked(_req);
+  if (blocked) return blocked;
   const me = await viewerId();
   if (!me) return unauthorized();
   const { id } = await params;

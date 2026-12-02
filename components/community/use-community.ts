@@ -17,6 +17,7 @@ import type {
   FeedPage,
   FeedSort,
   PostSummary,
+  ReportReason,
 } from "@/lib/community/types";
 
 /** Preview/testing seed: when present, hooks read it instead of the network. */
@@ -174,6 +175,23 @@ export function useUnpublish() {
       void qc.invalidateQueries({ queryKey: ["community", "feed"] });
     },
     onError: () => toast.error("Couldn't remove that post."),
+  });
+}
+
+export function useReport() {
+  const need = useRequireSession();
+  return useMutation({
+    mutationFn: async (v: { id: string; reason: ReportReason }) => {
+      if (!need("report")) throw new Error("signed-out");
+      return communityApi.report(v.id, v.reason);
+    },
+    onSuccess: () => toast.success("Thanks. We'll review it."),
+    onError: (e) => {
+      if ((e as Error).message !== "signed-out")
+        toast.error(
+          e instanceof ApiError ? e.message : "Couldn't send your report.",
+        );
+    },
   });
 }
 
