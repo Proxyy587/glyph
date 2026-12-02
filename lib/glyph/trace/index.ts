@@ -1,3 +1,4 @@
+import { rankByQuality } from "../qa";
 import { getSheet } from "./cache";
 import { describeSubjects, describeVariants } from "./describe";
 import { applyMotion, pickMotion, wantsMotion } from "./motion";
@@ -24,6 +25,8 @@ type TraceOptions = { userId: string; roll: number };
 
 export type TraceSingleResult = {
   variants: string[];
+  /** 0–100 QA score per variant (same order), null when unscorable. */
+  scores: (number | null)[];
   costUsd: number;
   cached: boolean;
   model: string;
@@ -84,17 +87,24 @@ export async function traceSingle(
   const usable = cells.filter(
     (c): c is { svg: string; clipped: boolean } => !!c,
   );
-  const variants = [
+  const ordered = [
     ...usable.filter((c) => !c.clipped),
     ...usable.filter((c) => c.clipped),
   ].map((c) => c.svg);
 
-  if (variants.length === 0) {
+  if (ordered.length === 0) {
     throw new Error("Trace produced no usable icon");
   }
 
+  // Best-first by deterministic QA score ($0): variant #1 is the strongest.
+  const { svgs: variants, scores } = await rankByQuality(
+    ordered,
+    controls.viewBoxSize ?? 24,
+  );
+
   return {
     variants,
+    scores,
     costUsd: sheet.costUsd,
     cached: sheet.cached,
     model: sheet.model,

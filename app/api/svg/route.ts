@@ -13,7 +13,9 @@ import db from "@/lib/db";
 import { svgGeneration, type SvgPackItem } from "@/lib/db/svg-schema";
 import { extractStyleTokens, generateGlyph, STYLE_GUIDE } from "@/lib/glyph";
 import { countPriorRolls, tracePack, traceSingle } from "@/lib/glyph/trace";
+import { traceLogo } from "@/lib/glyph/logo";
 import { checkGenerationRateLimit, mapWithConcurrency } from "@/lib/rate-limit";
+import { errorFields, log, newRequestId } from "@/lib/log";
 
 export const maxDuration = 60;
 
@@ -81,6 +83,7 @@ async function traceSingleResponse(
       id: row?.id,
       svg: traced.variants[0],
       variants: traced.variants,
+      scores: traced.scores,
       saved: true,
     },
     { headers: rateLimitHeaders(remaining) },
@@ -109,18 +112,22 @@ async function tracePackResponse(
   const successCount = allResults.filter((r) => r.svg !== null).length;
   if (successCount === 0) throw new Error("Trace pack produced no icons");
 
-  await db.insert(svgGeneration).values({
-    userId,
-    prompt: joined,
-    mode: "pack",
-    generatedSvg: null,
-    generatedPack: allResults,
-    engine: "trace",
-    costUsd: traced.costUsd,
-  });
+  const [row] = await db
+    .insert(svgGeneration)
+    .values({
+      userId,
+      prompt: joined,
+      mode: "pack",
+      generatedSvg: null,
+      generatedPack: allResults,
+      engine: "trace",
+      costUsd: traced.costUsd,
+    })
+    .returning({ id: svgGeneration.id });
 
   return NextResponse.json(
     {
+      id: row?.id,
       packResults: allResults,
       successCount,
       totalCount: allResults.length,
@@ -128,6 +135,67 @@ async function tracePackResponse(
     },
     { headers: rateLimitHeaders(remaining) },
   );
+}
+
+// ── Logo engine: image → colour trace ────────────────────────────────────────
+
+async function logoResponse(
+  userId: string,
+  prompt: string,
+  body: SvgGenerateBody,
+  remaining: Remaining,
+) {
+  try {
+    const roll = await countPriorRolls(userId, prompt);
+    const traced = await traceLogo(
+      prompt,
+      { logoStyle: body.logoStyle, colors: body.colors, padding: body.padding },
+      { userId, roll },
+    );
+
+    const [row] = await db
+      .insert(svgGeneration)
+      .values({
+        userId,
+        prompt,
+        mode: "single",
+        generatedSvg: traced.variants[0],
+        variants: traced.variants,
+        engine: "trace",
+        costUsd: traced.costUsd,
+      })
+      .returning({ id: svgGeneration.id });
+
+    return NextResponse.json(
+      {
+        id: row?.id,
+        svg: traced.variants[0],
+        variants: traced.variants,
+        scores: traced.scores,
+        saved: true,
+      },
+      { headers: rateLimitHeaders(remaining) },
+    );
+  } catch (error) {
+    log.error("svg.logo_failed", errorFields(error));
+    // A failed attempt still counts toward rate limits.
+    await db
+      .insert(svgGeneration)
+      .values({
+        userId,
+        prompt,
+        mode: "single",
+        generatedSvg: null,
+        generatedPack: null,
+      })
+      .catch(() => {});
+    return NextResponse.json(
+      {
+        error: "Couldn't draw that logo. Try rewording the brand description.",
+      },
+      { status: 422, headers: rateLimitHeaders(remaining) },
+    );
+  }
 }
 
 // ── Code engine: LLM writes SVG ──────────────────────────────────────────────
@@ -229,16 +297,20 @@ async function codePackResponse(
   const allResults = [firstPackItem, ...restResults];
   const successCount = allResults.filter((r) => r.svg !== null).length;
 
-  await db.insert(svgGeneration).values({
-    userId,
-    prompt: packPrompts.join("\n"),
-    mode: "pack",
-    generatedSvg: null,
-    generatedPack: allResults,
-  });
+  const [row] = await db
+    .insert(svgGeneration)
+    .values({
+      userId,
+      prompt: packPrompts.join("\n"),
+      mode: "pack",
+      generatedSvg: null,
+      generatedPack: allResults,
+    })
+    .returning({ id: svgGeneration.id });
 
   return NextResponse.json(
     {
+      id: row?.id,
       packResults: allResults,
       successCount,
       totalCount: allResults.length,
@@ -248,7 +320,7 @@ async function codePackResponse(
   );
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request, requestId: string) {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session?.user?.id) {
@@ -306,6 +378,10 @@ export async function POST(request: Request) {
       );
     }
 
+    if (body.kind === "logo" && packPrompts.length === 0) {
+      return await logoResponse(userId, prompt, body, limit.remaining);
+    }
+
     if (packPrompts.length > 0) {
       if (engine === "trace") {
         try {
@@ -334,7 +410,7 @@ export async function POST(request: Request) {
     }
     return await codeSingleResponse(userId, prompt, body, limit.remaining);
   } catch (e) {
-    console.error("[SVG API] Unhandled error:", e);
+    log.error("svg.unhandled", { requestId, ...errorFields(e) });
     if (isMissingSchemaError(e)) {
       console.error(
         "[SVG API] Database schema is behind the code. Run `npm run db:push`.",
@@ -345,4 +421,15 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   }
+}
+
+export async function POST(request: Request) {
+  const requestId = newRequestId();
+  const started = Date.now();
+  const res = await handlePost(request, requestId);
+  const durationMs = Date.now() - started;
+  res.headers.set("X-Request-ID", requestId);
+  res.headers.set("Server-Timing", `total;dur=${durationMs}`);
+  log.info("svg.generate", { requestId, status: res.status, durationMs });
+  return res;
 }

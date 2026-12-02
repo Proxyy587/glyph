@@ -1,13 +1,10 @@
 import { and, eq, gte } from "drizzle-orm";
 import db from "@/lib/db";
 import { svgGeneration } from "@/lib/db/svg-schema";
+import { PLANS, planForUser } from "@/lib/plans";
 
-/** Env-tunable quotas (generation units: 1 single = 1, pack = N prompts). */
-export const RATE_LIMITS = {
-  perMinute: Number(process.env.GLYPH_RATE_LIMIT_BURST ?? 4),
-  perHour: Number(process.env.GLYPH_RATE_LIMIT_HOURLY ?? 20),
-  perDay: Number(process.env.GLYPH_RATE_LIMIT_DAILY ?? 50),
-} as const;
+/** Free-plan quotas, kept for callers that import the constant. */
+export const RATE_LIMITS = PLANS.free.limits;
 
 export type RateLimitResult =
   | { ok: true; remaining: { minute: number; hour: number; day: number } }
@@ -56,6 +53,7 @@ export async function checkGenerationRateLimit(
   userId: string,
   requestedUnits: number,
 ): Promise<RateLimitResult> {
+  const limits = planForUser(userId).limits;
   const now = Date.now();
   const minuteAgo = new Date(now - 60_000);
   const hourAgo = new Date(now - 3_600_000);
@@ -67,39 +65,39 @@ export async function checkGenerationRateLimit(
     usageSince(userId, dayAgo),
   ]);
 
-  if (minuteUsed + requestedUnits > RATE_LIMITS.perMinute) {
+  if (minuteUsed + requestedUnits > limits.perMinute) {
     return {
       ok: false,
       limit: "minute",
       retryAfterSec: 60,
-      message: `Too many requests. Try again in a minute (max ${RATE_LIMITS.perMinute} icons/min).`,
+      message: `Too many requests. Try again in a minute (max ${limits.perMinute} icons/min).`,
     };
   }
 
-  if (hourUsed + requestedUnits > RATE_LIMITS.perHour) {
+  if (hourUsed + requestedUnits > limits.perHour) {
     return {
       ok: false,
       limit: "hour",
       retryAfterSec: 3600,
-      message: `Hourly limit reached (${RATE_LIMITS.perHour} icons). Please wait and try again.`,
+      message: `Hourly limit reached (${limits.perHour} icons). Please wait and try again.`,
     };
   }
 
-  if (dayUsed + requestedUnits > RATE_LIMITS.perDay) {
+  if (dayUsed + requestedUnits > limits.perDay) {
     return {
       ok: false,
       limit: "day",
       retryAfterSec: 86_400,
-      message: `Daily limit reached (${RATE_LIMITS.perDay} icons). Come back tomorrow.`,
+      message: `Daily limit reached (${limits.perDay} icons). Come back tomorrow.`,
     };
   }
 
   return {
     ok: true,
     remaining: {
-      minute: Math.max(0, RATE_LIMITS.perMinute - minuteUsed - requestedUnits),
-      hour: Math.max(0, RATE_LIMITS.perHour - hourUsed - requestedUnits),
-      day: Math.max(0, RATE_LIMITS.perDay - dayUsed - requestedUnits),
+      minute: Math.max(0, limits.perMinute - minuteUsed - requestedUnits),
+      hour: Math.max(0, limits.perHour - hourUsed - requestedUnits),
+      day: Math.max(0, limits.perDay - dayUsed - requestedUnits),
     },
   };
 }
