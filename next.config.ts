@@ -37,6 +37,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The floating dev badge collides with the workbench footer.
+  devIndicators: false,
   poweredByHeader: false,
   compress: true,
   serverExternalPackages: ["@neplex/vectorizer", "sharp"],

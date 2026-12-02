@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { GeneratorLayout } from "@/components/generator-layout";
+import { GeneratorWorkspace } from "@/components/generator/workspace";
 import { siteConfig } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function Home() {
-  return <GeneratorLayout />;
+  return <GeneratorWorkspace />;
 }

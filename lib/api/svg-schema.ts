@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { STYLE_GUIDE } from "@/lib/glyph/prompts";
+import { LOGO_STYLE_IDS } from "@/lib/glyph/logo/prompts";
 
 export const MAX_PROMPT_LENGTH = Number(
   process.env.GLYPH_MAX_PROMPT_LENGTH ?? 500,
@@ -27,6 +28,11 @@ export const svgGenerateBodySchema = z
     viewBoxSize: z
       .union([z.literal(16), z.literal(24), z.literal(32)])
       .optional(),
+    /** "logo" runs the colour logo pipeline instead of the icon pipeline. */
+    kind: z.enum(["icon", "logo"]).optional(),
+    logoStyle: z.enum(LOGO_STYLE_IDS).optional(),
+    /** Number of brand colours; 0 or omitted = auto. */
+    colors: z.number().int().min(0).max(5).optional(),
     packPrompts: z
       .array(z.string().max(MAX_PROMPT_LENGTH))
       .max(MAX_PACK_SIZE)

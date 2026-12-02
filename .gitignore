@@ -44,3 +44,6 @@ next-env.d.ts
 # docs
 GLYPH_ENGINE.md
 TRACE_ENGINE.md
+# local dev log
+/.scratch/dev.log
+/.scratch/shots/

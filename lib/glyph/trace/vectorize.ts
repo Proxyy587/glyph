@@ -24,7 +24,7 @@ const TRACE_CONFIG: Config = {
   pathPrecision: 2,
 };
 
-const PATH_TAG = /<path\b[^>]*\/>/g;
+export const PATH_TAG = /<path\b[^>]*\/>/g;
 const TOKEN = /[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g;
 
 function round(n: number): string {
@@ -36,7 +36,12 @@ function round(n: number): string {
  * scale into the target viewBox. VTracer emits absolute M/L/C/Q/Z only; any
  * other command means an unexpected format and the path is rejected.
  */
-function transformPath(d: string, tx: number, ty: number, scale: number) {
+export function transformPath(
+  d: string,
+  tx: number,
+  ty: number,
+  scale: number,
+) {
   const tokens = d.match(TOKEN) ?? [];
   const out: string[] = [];
   let isX = true;

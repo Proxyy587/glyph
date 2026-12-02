@@ -8,7 +8,7 @@ import {
   FileImage,
   PenLine,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import {
   Sheet,
   SheetContent,
@@ -23,7 +23,7 @@ import {
   SvgPreview,
   surfaceProps,
   type PreviewSurface,
-} from "@/components/svg-generator/svg-preview";
+} from "@/components/generator/svg-preview";
 import { ActionButton } from "@/components/history/action-button";
 import {
   formatTime,

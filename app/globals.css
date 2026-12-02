@@ -4,6 +4,21 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Glyph workbench tokens (docs/DESIGN.md §3) */
+  --color-g-bg: var(--g-bg);
+  --color-g-panel: var(--g-panel);
+  --color-g-raised: var(--g-raised);
+  --color-g-hover: var(--g-hover);
+  --color-g-line: var(--g-line);
+  --color-g-line-strong: var(--g-line-strong);
+  --color-g-ink: var(--g-ink);
+  --color-g-ink-2: var(--g-ink-2);
+  --color-g-ink-3: var(--g-ink-3);
+  --color-g-accent: var(--g-accent);
+  --color-g-ok: var(--g-ok);
+  --color-g-danger: var(--g-danger);
+  --font-pixel: var(--font-pixelify-sans);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -122,4 +137,171 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* ── Glyph workbench ─────────────────────────────────────────────────────── */
+:root {
+  --g-bg: #0a0a0c;
+  --g-panel: #0d0d10;
+  --g-raised: #111116;
+  --g-hover: #18181e;
+  --g-line: rgb(39 39 42 / 0.8);
+  --g-line-strong: #3f3f46;
+  --g-ink: #f4f4f5;
+  --g-ink-2: #a1a1aa;
+  --g-ink-3: #84848f;
+  --g-accent: #818cf8;
+  --g-focus: #a1a1aa;
+  --g-ok: #34d399;
+  --g-danger: #f87171;
+
+  --g-dur-fast: 120ms;
+  --g-dur: 200ms;
+  --g-dur-slow: 320ms;
+  --g-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Neutral focus ring, never removed without a replacement. */
+.g-focus:focus-visible,
+.g-scope :where(button, a, input, textarea, select, [role="tab"], [role="radio"]):focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: 2px;
+}
+
+/* Press feedback: one pattern for every pressable thing. */
+.g-press {
+  transition:
+    transform var(--g-dur-fast) var(--g-ease-out),
+    background-color var(--g-dur-fast) var(--g-ease-out),
+    border-color var(--g-dur-fast) var(--g-ease-out),
+    color var(--g-dur-fast) var(--g-ease-out);
+}
+.g-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Items arriving in a list: 8px rise + fade, staggered by --i. */
+@keyframes g-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.g-rise {
+  animation: g-rise var(--g-dur-slow) var(--g-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+@keyframes g-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.g-fade {
+  animation: g-fade var(--g-dur) var(--g-ease-out) both;
+}
+
+/* The only allowed idle motion: an indeterminate "working" bar. */
+@keyframes g-working {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+.g-working {
+  animation: g-working 1.4s var(--g-ease-out) infinite;
+}
+
+/* Range input shared by every slider. */
+.g-range {
+  appearance: none;
+  height: 2px;
+  width: 100%;
+  background: var(--g-line-strong);
+  cursor: pointer;
+}
+.g-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  background: var(--g-ink);
+  border: 0;
+  transition: transform var(--g-dur-fast) var(--g-ease-out);
+}
+.g-range:active::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+.g-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--g-ink);
+  border: 0;
+  border-radius: 0;
+}
+
+@media (hover: none) {
+  .g-hover-only {
+    opacity: 1 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-rise,
+  .g-fade {
+    animation: g-fade var(--g-dur) linear both;
+    animation-delay: 0ms;
+  }
+  .g-working {
+    animation: none;
+    transform: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+  .g-press:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Hover preview for the "animated" style tile: stroke draws on. */
+@keyframes g-draw {
+  from {
+    stroke-dashoffset: 60;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.g-tile:hover .g-draw path,
+.g-tile:focus-visible .g-draw path {
+  stroke-dasharray: 60;
+  animation: g-draw 700ms var(--g-ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-tile:hover .g-draw path,
+  .g-tile:focus-visible .g-draw path {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+
+/* Like button pop: one short scale on toggle. */
+@keyframes g-pop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.g-pop {
+  animation: g-pop var(--g-dur) var(--g-ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-pop { animation: none; }
 }

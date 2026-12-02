@@ -15,7 +15,7 @@ import {
   Search,
   Trash2,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -26,11 +26,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSvgGenerator } from "@/contexts/svg-generator-context";
 import { useSession } from "@/lib/authClient";
-import { SvgPreview } from "@/components/svg-generator/svg-preview";
+import { SvgPreview } from "@/components/generator/svg-preview";
 import {
   ConfirmDeleteDialog,
   type DeleteTarget,
-} from "@/components/svg-generator/confirm-delete-dialog";
+} from "@/components/generator/confirm-delete-dialog";
 import { ActionButton } from "@/components/history/action-button";
 import { HistoryPreviewSheet } from "@/components/history/history-preview-sheet";
 import {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { FolderOpen, LogOut, User2 } from "lucide-react";
+import { FolderOpen, LogOut, User2 } from "@/components/icons";
 import {
   Popover,
   PopoverContent,

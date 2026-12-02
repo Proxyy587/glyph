@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import { LadderRail } from "@/components/generator-ornaments";
+import { ArrowUpRight } from "@/components/icons";
+import { LadderRail } from "@/components/shell/ladder-rail";
 import { AppHeader } from "../widgets/app-header";
 
 type AuthShellProps = {
