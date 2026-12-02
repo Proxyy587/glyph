@@ -217,6 +217,9 @@ export const IconComment = make("IconComment", ({ filled }) => (
 export const IconFlame = make("IconFlame", () => (
   <path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 1 3 3 3 0-3-1-5 0-8z" />
 ));
+export const IconFlag = make("IconFlag", () => (
+  <path d="M5 21V4M5 4h13l-3 4.5 3 4.5H5" />
+));
 export const IconClock = make("IconClock", () => (
   <>
     <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" />

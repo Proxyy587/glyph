@@ -1,4 +1,10 @@
-import type { CommentView, FeedPage, FeedSort, PostSummary } from "./types";
+import type {
+  CommentView,
+  FeedPage,
+  FeedSort,
+  PostSummary,
+  ReportReason,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -45,6 +51,11 @@ export const communityApi = {
         body: JSON.stringify({ generationId, title }),
       },
     ),
+  report: (id: string, reason: ReportReason) =>
+    request<{ ok: true }>(`/api/community/posts/${id}/report`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
   unpublish: (id: string) =>
     request<{ ok: true }>(`/api/community/posts/${id}`, { method: "DELETE" }),
   like: (id: string) =>

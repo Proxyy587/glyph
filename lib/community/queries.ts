@@ -1,12 +1,18 @@
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import db from "@/lib/db";
 import { user } from "@/lib/db/auth-schema";
 import {
   communityComment,
   communityLike,
   communityPost,
+  communityReport,
 } from "@/lib/db/community-schema";
-import type { CommentView, FeedSort, PostSummary } from "./types";
+import {
+  HIDE_AFTER_REPORTS,
+  type CommentView,
+  type FeedSort,
+  type PostSummary,
+} from "./types";
 
 const PAGE = 24;
 
@@ -26,6 +32,14 @@ const commentCount = sql<number>`(select count(*)::int from ${communityComment} 
 function likedBy(viewerId: string | null) {
   if (!viewerId) return sql<boolean>`false`;
   return sql<boolean>`exists(select 1 from ${communityLike} where ${communityLike.postId} = ${communityPost.id} and ${communityLike.userId} = ${viewerId})`;
+}
+
+/** Not hidden by community reports (the author still sees their own post). */
+function visibleTo(viewerId: string | null) {
+  const reports = sql`(select count(*)::int from ${communityReport} where ${communityReport.postId} = ${communityPost.id})`;
+  return viewerId
+    ? sql`(${reports} < ${HIDE_AFTER_REPORTS} or ${communityPost.userId} = ${viewerId})`
+    : sql`(${reports} < ${HIDE_AFTER_REPORTS})`;
 }
 
 /** Engagement with time decay, so new good work can surface. */
@@ -98,18 +112,18 @@ export async function listPosts(opts: {
   mine?: boolean;
   offset?: number;
 }) {
-  const conds = [];
+  const conds: SQL[] = [visibleTo(opts.viewerId)];
   if (opts.mine && opts.viewerId)
     conds.push(eq(communityPost.userId, opts.viewerId));
   if (opts.q?.trim()) {
     const like = `%${opts.q.trim().replace(/[%_]/g, "")}%`;
     conds.push(
-      or(ilike(communityPost.title, like), ilike(communityPost.prompt, like)),
+      or(ilike(communityPost.title, like), ilike(communityPost.prompt, like))!,
     );
   }
   const offset = opts.offset ?? 0;
   const rows = await fetchRows(opts.viewerId, {
-    where: conds.length ? and(...conds) : undefined,
+    where: and(...conds),
     sort: opts.sort,
     offset,
     limit: PAGE + 1,
@@ -122,7 +136,7 @@ export async function listPosts(opts: {
 
 export async function getPost(id: string, viewerId: string | null) {
   const rows = await fetchRows(viewerId, {
-    where: eq(communityPost.id, id),
+    where: and(eq(communityPost.id, id), visibleTo(viewerId)),
     sort: "new",
     offset: 0,
     limit: 1,

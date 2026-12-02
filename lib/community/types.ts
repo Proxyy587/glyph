@@ -36,3 +36,14 @@ export type FeedPage = {
 
 export const MAX_TITLE = 80;
 export const MAX_COMMENT = 500;
+
+export const REPORT_REASONS = [
+  { id: "spam", label: "Spam or ads" },
+  { id: "inappropriate", label: "Inappropriate" },
+  { id: "copyright", label: "Copyright or trademark" },
+  { id: "other", label: "Something else" },
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number]["id"];
+
+/** A post is hidden from the feed once this many different people report it. */
+export const HIDE_AFTER_REPORTS = 3;

@@ -18,8 +18,19 @@ export async function GET() {
     database = false;
   }
 
+  let community = false;
+  if (database) {
+    try {
+      await db.execute(sql`select 1 from community_post limit 1`);
+      community = true;
+    } catch {
+      community = false;
+    }
+  }
+
   const checks = {
     database,
+    communityTables: community,
     openrouterKey: Boolean(process.env.OPENROUTER_API_KEY),
     authSecret: Boolean(process.env.BETTER_AUTH_SECRET),
   };

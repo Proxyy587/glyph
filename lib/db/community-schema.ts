@@ -73,6 +73,24 @@ export const communityComment = pgTable(
   (t) => [index("community_comment_post_idx").on(t.postId, t.createdAt)],
 );
 
+/** One report per user per post. Posts are hidden from the feed once enough distinct users report them. */
+export const communityReport = pgTable(
+  "community_report",
+  {
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => communityPost.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    reason: text("reason")
+      .$type<"spam" | "inappropriate" | "copyright" | "other">()
+      .notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] })],
+);
+
 export const communityPostRelations = relations(
   communityPost,
   ({ one, many }) => ({

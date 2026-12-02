@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { sanitizeSvg } from "@/lib/svg/sanitize";
 import { cn } from "@/lib/utils";
 
 export type CanvasBg = "dark" | "light" | "checker";
@@ -66,6 +67,7 @@ export function CanvasView({
   const drag = useRef<{ x: number; y: number; bx: number; by: number } | null>(
     null,
   );
+  const safe = useMemo(() => sanitizeSvg(svg), [svg]);
   const cell = 100 / gridSize;
   const inset = (padding / gridSize) * 100;
 
@@ -128,7 +130,7 @@ export function CanvasView({
           role="img"
           aria-label="Generated icon"
           className="absolute inset-0 [&>svg]:block [&>svg]:size-full"
-          dangerouslySetInnerHTML={{ __html: svg }}
+          dangerouslySetInnerHTML={{ __html: safe }}
         />
       </div>
 

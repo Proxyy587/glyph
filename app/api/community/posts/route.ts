@@ -9,9 +9,15 @@ import {
   isMissingSchemaError,
   listPosts,
 } from "@/lib/community/queries";
-import { failure, unauthorized, viewerId } from "@/lib/community/server";
+import {
+  crossSiteBlocked,
+  failure,
+  unauthorized,
+  viewerId,
+} from "@/lib/community/server";
 import { MAX_TITLE } from "@/lib/community/types";
 import { isColorSvg } from "@/lib/export/palette";
+import { safeSvgOrEmpty } from "@/lib/svg/sanitize";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +66,8 @@ const publishSchema = z.object({
 const DAILY_PUBLISH_LIMIT = 30;
 
 export async function POST(request: Request) {
+  const blocked = crossSiteBlocked(request);
+  if (blocked) return blocked;
   const me = await viewerId();
   if (!me) return unauthorized();
 
@@ -108,7 +116,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const items: CommunityItem[] =
+    const raw: CommunityItem[] =
       gen.mode === "pack"
         ? (gen.generatedPack ?? [])
             .filter((i) => i.svg)
@@ -116,6 +124,10 @@ export async function POST(request: Request) {
         : gen.generatedSvg
           ? [{ prompt: gen.prompt, svg: gen.generatedSvg }]
           : [];
+    // Everything that becomes public is re-sanitised, whatever its origin.
+    const items = raw
+      .map((i) => ({ prompt: i.prompt, svg: safeSvgOrEmpty(i.svg) }))
+      .filter((i) => i.svg);
     if (items.length === 0)
       return NextResponse.json(
         { error: "Nothing to share yet." },

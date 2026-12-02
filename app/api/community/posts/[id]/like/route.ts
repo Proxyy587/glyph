@@ -3,12 +3,19 @@ import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
 import db from "@/lib/db";
 import { communityLike } from "@/lib/db/community-schema";
-import { failure, unauthorized, viewerId } from "@/lib/community/server";
+import {
+  crossSiteBlocked,
+  failure,
+  unauthorized,
+  viewerId,
+} from "@/lib/community/server";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 /** Toggle: a second call removes the like. */
 export async function POST(_req: Request, { params }: Ctx) {
+  const blocked = crossSiteBlocked(_req);
+  if (blocked) return blocked;
   const me = await viewerId();
   if (!me) return unauthorized();
   const { id } = await params;

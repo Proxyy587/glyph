@@ -1,6 +1,7 @@
 "use client";
 
-import { memo, type CSSProperties } from "react";
+import { memo, useMemo, type CSSProperties } from "react";
+import { sanitizeSvg } from "@/lib/svg/sanitize";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,6 +19,8 @@ export const SvgPreview = memo(function SvgPreview({
   style?: CSSProperties;
   label?: string;
 }) {
+  // Defence in depth: whatever the source, only sanitised markup reaches the DOM.
+  const safe = useMemo(() => sanitizeSvg(svg), [svg]);
   return (
     <div
       role="img"
@@ -27,7 +30,7 @@ export const SvgPreview = memo(function SvgPreview({
         "flex shrink-0 items-center justify-center [&>svg]:block [&>svg]:h-full [&>svg]:w-full",
         className,
       )}
-      dangerouslySetInnerHTML={{ __html: svg }}
+      dangerouslySetInnerHTML={{ __html: safe }}
     />
   );
 });

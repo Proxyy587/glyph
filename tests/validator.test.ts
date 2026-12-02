@@ -63,12 +63,10 @@ test("animation helpers", () => {
   assert.equal(injectFallbackAnimation(animated), animated);
 });
 
-// KNOWN GAP (docs/roadmap/01 §F7): regex sanitizing is bypassable. This test
-// pins today's behaviour so the replacement sanitizer must be a strict upgrade.
-test("known gap: nested tag obfuscation is not fully neutralised by regex stripping", () => {
+// Regression: this used to leak a <script (regex stripping). The allowlist sanitiser must not.
+test("nested tag obfuscation no longer survives validation", () => {
   const sneaky =
     '<svg viewBox="0 0 24 24"><scr<script></script>ipt>1</scr<script></script>ipt></svg>';
   const out = validateAndFixSvg(sneaky)!;
-  // Document the current result; flip this assertion when a real sanitizer lands.
-  assert.equal(/<script/i.test(out), true);
+  assert.equal(/<script/i.test(out), false);
 });
