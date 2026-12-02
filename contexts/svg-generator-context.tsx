@@ -11,7 +11,9 @@ import {
   type SetStateAction,
 } from "react";
 import { useRouter } from "next/navigation";
+import type { LogoStyle } from "@/lib/glyph/logo/prompts";
 import {
+  type GeneratorMode,
   type PackItem,
   type StyleId,
   type ViewBoxSize,
@@ -26,6 +28,15 @@ import {
 } from "@/lib/icon-export";
 import { downloadSvgAsPng } from "@/lib/svg-to-png";
 
+/** Stages shown while a logo is made: concept → draw → trace colour → rank. */
+export const LOGO_STAGE_LABELS = [
+  "Reading the brand brief…",
+  "Sketching four concepts…",
+  "Tracing colours…",
+  "Cleaning the paths…",
+  "Ranking the results…",
+] as const;
+
 export const GLYPH_STAGE_LABELS = [
   "Reading your prompt…",
   "Exploring ideas…",
@@ -34,9 +45,12 @@ export const GLYPH_STAGE_LABELS = [
   "Polishing output…",
 ] as const;
 
-type SvgGeneratorState = {
-  mode: "single" | "pack";
+export type SvgGeneratorState = {
+  mode: GeneratorMode;
   prompt: string;
+  logoStyle: LogoStyle;
+  /** Brand colours for logos; 0 = auto. */
+  colors: number;
   packPrompts: string;
   style: StyleId;
   strokeWidth: number;
@@ -46,6 +60,8 @@ type SvgGeneratorState = {
   svg: string | null;
   displaySvg: string | null;
   variants: string[];
+  /** Server QA score (0–100) per variant; empty for history items. */
+  scores: (number | null)[];
   activeVariant: number;
   generationId: string | null;
   packResults: PackItem[];
@@ -57,7 +73,9 @@ type SvgGeneratorState = {
 };
 
 type SvgGeneratorContextValue = SvgGeneratorState & {
-  setMode: (mode: "single" | "pack") => void;
+  setMode: (mode: GeneratorMode) => void;
+  setLogoStyle: (s: LogoStyle) => void;
+  setColors: (n: number) => void;
   setPrompt: (prompt: string) => void;
   setPackPrompts: (prompt: string) => void;
   selectVariant: (index: number) => void;
@@ -76,6 +94,7 @@ type SvgGeneratorContextValue = SvgGeneratorState & {
   reusePrompt: (prompt: string, mode: "single" | "pack") => void;
   saveVariantChoice: (id: string, index: number) => void;
   clearError: () => void;
+  resetWorkspace: () => void;
 };
 
 type LoadOptions = {
@@ -86,7 +105,9 @@ type LoadOptions = {
 
 const initialState: SvgGeneratorState = {
   mode: "single",
-  prompt: "rocket taking off",
+  prompt: "",
+  logoStyle: "minimal",
+  colors: 0,
   packPrompts: "settings gear\nheart\nstar\ncloud upload",
   style: "outline",
   strokeWidth: 1.5,
@@ -96,6 +117,7 @@ const initialState: SvgGeneratorState = {
   svg: null,
   displaySvg: null,
   variants: [],
+  scores: [],
   activeVariant: 0,
   generationId: null,
   packResults: [],
@@ -129,8 +151,18 @@ const SvgGeneratorContext = createContext<SvgGeneratorContextValue | null>(
   null,
 );
 
-export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<SvgGeneratorState>(initialState);
+export function SvgGeneratorProvider({
+  children,
+  initial,
+}: {
+  children: ReactNode;
+  /** Seed state (previews and tests). */
+  initial?: Partial<SvgGeneratorState>;
+}) {
+  const [state, setState] = useState<SvgGeneratorState>(() => ({
+    ...initialState,
+    ...initial,
+  }));
   const router = useRouter();
   const { data: session } = useSession();
   const queryClient = getQueryClient();
@@ -152,7 +184,8 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  const stageLabels = GLYPH_STAGE_LABELS;
+  const isLogo = state.mode === "logo";
+  const stageLabels = isLogo ? LOGO_STAGE_LABELS : GLYPH_STAGE_LABELS;
 
   const generate = useCallback(async () => {
     if (!state.prompt.trim()) return;
@@ -176,6 +209,7 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
       svg: null,
       displaySvg: null,
       variants: [],
+      scores: [],
       activeVariant: 0,
       generationId: null,
     }));
@@ -186,6 +220,9 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({
           prompt: state.prompt.trim(),
           ...opts,
+          ...(isLogo
+            ? { kind: "logo", logoStyle: state.logoStyle, colors: state.colors }
+            : {}),
         }),
       });
       const data = await res.json();
@@ -213,6 +250,9 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
         svg: full,
         displaySvg: full,
         variants,
+        scores: Array.isArray(data.scores)
+          ? (data.scores as (number | null)[])
+          : [],
         activeVariant: 0,
         generationId: typeof data.id === "string" ? data.id : null,
       }));
@@ -227,7 +267,17 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
         error: e instanceof Error ? e.message : "Request failed",
       }));
     }
-  }, [state.prompt, opts, stageLabels, session?.user, router, queryClient]);
+  }, [
+    state.prompt,
+    state.logoStyle,
+    state.colors,
+    isLogo,
+    opts,
+    stageLabels,
+    session?.user,
+    router,
+    queryClient,
+  ]);
 
   const saveVariantChoice = useCallback(
     (id: string, index: number) => {
@@ -321,6 +371,7 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
         loadingPack: false,
         loadingStage: null,
         packResults: (data.packResults as PackItem[]) ?? [],
+        generationId: typeof data.id === "string" ? data.id : null,
       }));
 
       queryClient.invalidateQueries({ queryKey: ["svg-history"] });
@@ -376,6 +427,7 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
         svg,
         displaySvg: svg,
         variants,
+        scores: [],
         activeVariant: index,
         generationId: options.generationId ?? null,
         ...(options.prompt !== undefined
@@ -385,6 +437,22 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+
+  const resetWorkspace = useCallback(() => {
+    setState((s) => ({
+      ...s,
+      mode: "single",
+      prompt: "",
+      svg: null,
+      displaySvg: null,
+      variants: [],
+      scores: [],
+      activeVariant: 0,
+      generationId: null,
+      packResults: [],
+      error: null,
+    }));
+  }, []);
 
   const reusePrompt = useCallback((prompt: string, mode: "single" | "pack") => {
     setState((s) =>
@@ -405,6 +473,8 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
     setPackPrompts: (packPrompts) => setState((s) => ({ ...s, packPrompts })),
     selectVariant,
     setStyle: (style) => setState((s) => ({ ...s, style })),
+    setLogoStyle: (logoStyle) => setState((s) => ({ ...s, logoStyle })),
+    setColors: (colors) => setState((s) => ({ ...s, colors })),
     setStrokeWidth: (strokeWidth) => setState((s) => ({ ...s, strokeWidth })),
     setCornerRadius: (cornerRadius) =>
       setState((s) => ({ ...s, cornerRadius })),
@@ -420,6 +490,7 @@ export function SvgGeneratorProvider({ children }: { children: ReactNode }) {
     reusePrompt,
     saveVariantChoice,
     clearError,
+    resetWorkspace,
   };
 
   return (

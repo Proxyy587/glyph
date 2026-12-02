@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Github, Lock, Mail, User } from "lucide-react";
+import { ArrowRight, Github, Lock, Mail, User } from "@/components/icons";
 import { authClient } from "@/lib/authClient";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 
