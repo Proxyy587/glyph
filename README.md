@@ -1,54 +1,69 @@
 # Glyph
 
-**Prompt to SVG.** Describe an icon in plain words and get clean, production-ready SVG you can drop straight into your product.
+**Prompt to SVG.** Describe an icon, an icon set or a logo in plain words and get clean, production-ready SVG. Share your work in the Library, and like, comment on and remix other people's.
 
 ---
 
 ## What you can do
 
-- **Generate icons from a sentence.** Type something like "rocket taking off" or "cat sitting" and get several options to choose from.
-- **Pick a style.** Outline, solid, rounded, sharp, duotone or animated.
-- **Make a whole pack.** Write up to 8 icons, one per line, and they come out as a matching set.
-- **Check it at real sizes.** Preview every icon from 16px to 64px before you use it.
-- **Edit the code.** Switch to the Code tab to tweak the SVG by hand.
-- **Export anywhere.** Copy the SVG, download it as SVG, or save it as a PNG.
-- **Keep your history.** Every icon you generate is saved to your account, so you can reopen, export or delete it later.
+- **Icons.** "rocket taking off" gives four variations, ranked best-first by a built-in quality score. Styles: outline, solid, rounded, sharp, duotone, animated.
+- **Icon sets.** Up to 8 icons, one per line, drawn together so the style matches.
+- **Logos.** Describe the brand; get four colour logo concepts traced to clean vector paths, with a palette you can copy. Six styles, 1–5 colours or auto.
+- **Check at real sizes.** Preview on dark and light at the sizes you will ship (icons 16–48px, logos 24–96px), with optional keyline guides.
+- **Edit and export.** Edit the SVG code, then copy SVG, copy a React component, or download SVG/PNG.
+- **Library.** Share a creation, browse Trending / New / Mine, search, like, comment, report, and remix into your own.
+- **History.** Everything you generate is saved to your account.
 
-## Why the SVGs are good to ship
+## Why the output is good to ship
 
-- Uses `currentColor`, so icons follow your text colour and work in light and dark themes.
-- Scales cleanly at any size, with no fixed width or height baked in.
-- Small, optimised files with no scripts or external references.
+- Icons use `currentColor`, so they follow your text colour in light and dark themes; no width or height is baked in.
+- Small, optimised files with no scripts or external references. **All SVG is sanitised with an allowlist** (never regex-stripped) before it is stored, shared or rendered.
 - Animated icons respect the user's "reduce motion" setting.
 
-## How to use it
+## How it works
 
-1. Sign in.
-2. Choose **Single icon** or **Icon pack**.
-3. Describe what you want. Describe the subject, not the style.
-4. Pick a style and size, then press **Generate** (or ⌘/Ctrl + Enter).
-5. Pick the option you like, then copy or download it.
+One paid image model call, then everything else runs locally and is cached:
 
-## Tips for better results
-
-- Keep prompts short and concrete: "paper plane" works better than "an icon representing sending messages".
-- Name one main subject. Add at most one supporting detail ("coffee cup with steam").
-- Don't like any option? Press Generate again for fresh ones.
-- For packs, keep every line the same kind of thing (all objects, or all actions) so the set feels consistent.
-
-## Limits
-
-- Prompts can be up to 500 characters.
-- Packs can have up to 8 icons.
-- Generation is rate-limited per account to keep the service fast for everyone.
-
----
+- Icons: image sheet → binary trace → SVGO → QA rank. See `docs/engine/TRACE_ENGINE.md`.
+- Logos: concept brief → colour sheet → background removal, palette cleanup, colour trace → QA rank. See `docs/engine/LOGO_ENGINE.md`.
 
 ## Running it locally
 
-You'll need Node.js 20+ and a Postgres database.
+Node.js 20+ and a Postgres database (Neon works out of the box).
 
-1. Install dependencies with `npm install`.
-2. Copy `.env.example` to `.env` and fill in the values.
-3. Create the database tables with `npm run db:push`.
-4. Start the app with `npm run dev` and open http://localhost:3000.
+```bash
+npm install
+cp .env.example .env     # fill in the values
+npm run db:push          # creates all tables, including the Library's
+npm run dev              # http://localhost:3000
+```
+
+| Script | What |
+| --- | --- |
+| `npm run dev` / `build` / `start` | Next.js |
+| `npm run check` | typecheck + lint + tests (run before pushing) |
+| `npm test` | unit tests (`node:test` via `tsx`) |
+| `npm run db:push` | sync the Drizzle schema to your database |
+
+## Deploying to production
+
+1. **Environment** (see `.env.example`): `DATABASE_URL`, `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL`/`NEXT_PUBLIC_BETTER_AUTH_URL` set to your **public https URL**, `OPENROUTER_API_KEY`, GitHub OAuth id/secret (callback `{BETTER_AUTH_URL}/api/auth/callback/github`).
+2. **Database:** run `npm run db:push` against the production database once per schema change.
+3. **Image model:** set `GLYPH_IMAGE_MODEL` and, for better logos, a stronger `GLYPH_LOGO_IMAGE_MODEL`.
+4. **Verify:** `GET /api/health` returns `ok: true` with `database`, `communityTables`, `openrouterKey`, `authSecret` all true.
+5. **Platform notes:** generation routes use up to 60 s (`maxDuration`); the image libraries (`sharp`, `@neplex/vectorizer`) are native, so use a Node runtime (not Edge).
+
+Security headers and a Content-Security-Policy are set in `next.config.ts`; HSTS applies in production. Mutating community routes reject cross-site requests, and all SVG is sanitised.
+
+## Moderation
+
+Signed-in users can report a post (spam, inappropriate, copyright, other). A post disappears from the feed once **3 different users** report it (its author still sees it). Reports live in the `community_report` table for review; remove a post with `delete from community_post where id = '…'`.
+
+## Limits
+
+- Prompts up to 500 characters; sets up to 8 icons.
+- Generation is rate-limited per account (env-tunable). Sharing: 30 posts/day. Comments: 10/minute. Reports: 20/day.
+
+## Docs
+
+`STATE.md` (status), `docs/DESIGN.md` (UI source of truth), `docs/roadmap/` (strategy and plans), `docs/engine/` (how generation works).

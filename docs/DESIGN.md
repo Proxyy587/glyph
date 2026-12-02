@@ -107,6 +107,7 @@ All UI icons live in `components/icons/glyphs.tsx` (50 icons, one import point `
 Route `/library`. Browse what people shared, like, comment, remix.
 - **Feed:** Trending (engagement with time decay) · New · Mine, search over titles and prompts, load more. Cards: square preview (icon, or 2×2 for a set with `+n`), title, author, like and comment counts. Hover/press and rise-in use the shared motion tokens.
 - **Post dialog:** large preview, set thumbnails, Copy SVG / React / SVG, like, Remix (opens Create prefilled), author-only remove, comments with composer. Deep link `/library?post=<id>`.
+- **Report:** a flag button in the post dialog (not shown on your own posts): spam / inappropriate / copyright / other. Three distinct reports hide a post from the feed.
 - **Publish:** `Share` in the export bar (and set header) → title → Share to Library. One post per creation; 30 shares/day; 10 comments/min.
 - **States:** loading skeletons, empty (with CTA), search-empty, error + retry, and a "not set up" card when the tables are missing.
 - Avatars are square (initial in the pixel font) to match the edge language. Liked state uses the single accent colour.
